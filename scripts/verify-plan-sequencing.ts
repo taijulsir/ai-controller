@@ -3,6 +3,7 @@ import { AutonomousPlanningAnalysisEngine } from "../src/plananalysis/Autonomous
 import { AutonomousPlanningService } from "../src/plan/AutonomousPlanningService";
 import { AutonomousPlanReadinessEngine } from "../src/planreadiness/AutonomousPlanReadinessEngine";
 import { AutonomousPlanSequencingEngine } from "../src/plansequencing/AutonomousPlanSequencingEngine";
+import { AutonomousPlanSchedulingEngine } from "../src/scheduling/AutonomousPlanSchedulingEngine";
 import { AutonomousPlanStateEngine } from "../src/planstate/AutonomousPlanStateEngine";
 import { AutonomousPlanningEngine } from "../src/autonomy/AutonomousPlanningEngine";
 import { ApplicationService } from "../src/application/ApplicationService";
@@ -344,6 +345,7 @@ async function verifyApplicationServiceIntegration(): Promise<void> {
   const autonomousPlanningService = new AutonomousPlanningService(historyService, stateEngine, analysisEngine);
   const readinessEngine = new AutonomousPlanReadinessEngine();
   const sequencingEngine = new AutonomousPlanSequencingEngine();
+  const schedulingEngine = new AutonomousPlanSchedulingEngine();
 
   const applicationService: IApplicationService = new ApplicationService(
     new FakeRepositoryIntelligence(),
@@ -362,6 +364,7 @@ async function verifyApplicationServiceIntegration(): Promise<void> {
     autonomousPlanningService,
     readinessEngine,
     sequencingEngine,
+    schedulingEngine,
   );
 
   const sequenceReport = await applicationService.getAutonomousPlanSequence();
@@ -404,6 +407,7 @@ async function verifyApplicationServiceIntegration(): Promise<void> {
       emptyPlanningService,
       readinessEngine,
       sequencingEngine,
+      schedulingEngine,
     );
     const emptySequence = await emptyApplicationService.getAutonomousPlanSequence();
     assert(emptySequence.entries.length === 0, "no registered repositories -> an empty live plan -> an empty sequence");
