@@ -7,6 +7,7 @@ import type { IRepositoryRegistry } from "../repositories/interfaces";
 import { GitCommandRunner } from "./GitCommandRunner";
 import { DEFAULT_RECENT_COMMITS_LIMIT, GitCommand } from "./GitConstants";
 import { GitCommandError, NoActiveRepositoryError } from "./errors";
+import { validateCommitHash, validateGitRef } from "./validateRef";
 import { parseCommitMetadata, parseGitLog, parseNumstat } from "./GitLogParser";
 import { parseGitStatus, parseWorkingTreeChanges } from "./GitStatusParser";
 import type { IGitAdapter } from "./interfaces";
@@ -26,6 +27,7 @@ export class GitAdapter implements IGitAdapter {
     private readonly repositoryRegistry: IRepositoryRegistry,
     private readonly repositoryId?: string,
     private readonly commandRunner: GitCommandRunner = new GitCommandRunner(),
+    private readonly signal?: AbortSignal,
   ) {}
 
   async status(): Promise<GitStatus> {
@@ -46,11 +48,11 @@ export class GitAdapter implements IGitAdapter {
   }
 
   async checkout(branch: string): Promise<void> {
-    await this.run(GitCommand.checkout(branch));
+    await this.run(GitCommand.checkout(validateGitRef(branch, "Branch name")));
   }
 
   async createBranch(branch: string): Promise<void> {
-    await this.run(GitCommand.createBranch(branch));
+    await this.run(GitCommand.createBranch(validateGitRef(branch, "Branch name")));
   }
 
   async stageAll(): Promise<void> {
@@ -87,7 +89,7 @@ export class GitAdapter implements IGitAdapter {
   // by hash (which git itself resolves; any abbreviation git accepts works
   // here unchanged).
   async getCommitMetadata(hash: string): Promise<CommitMetadata> {
-    const output = await this.run(GitCommand.showCommitMeta(hash));
+    const output = await this.run(GitCommand.showCommitMeta(validateCommitHash(hash)));
     return parseCommitMetadata(output);
   }
 
@@ -95,7 +97,7 @@ export class GitAdapter implements IGitAdapter {
   // status-code mapping diffChangedFiles already applies to tab-separated
   // "<code>\t<path>" lines; diff-tree --name-status produces that same shape.
   async getCommitFileChanges(hash: string): Promise<GitFileChange[]> {
-    const output = await this.run(GitCommand.nameStatusForCommit(hash));
+    const output = await this.run(GitCommand.nameStatusForCommit(validateCommitHash(hash)));
     return output
       .split("\n")
       .map((line) => line.trim())
@@ -110,7 +112,7 @@ export class GitAdapter implements IGitAdapter {
   // derived from this same numstat data by GitHistoryService, never two
   // independently-computed sets of numbers.
   async getCommitDiffStat(hash: string): Promise<CommitDiffStat[]> {
-    const output = await this.run(GitCommand.numstatForCommit(hash));
+    const output = await this.run(GitCommand.numstatForCommit(validateCommitHash(hash)));
     return parseNumstat(output);
   }
 
@@ -137,7 +139,7 @@ export class GitAdapter implements IGitAdapter {
   }
 
   async diffChangedFiles(from: string, to: string): Promise<GitFileChange[]> {
-    const output = await this.run(GitCommand.diffNameStatus(from, to));
+    const output = await this.run(GitCommand.diffNameStatus(validateGitRef(from), validateGitRef(to)));
     return output
       .split("\n")
       .map((line) => line.trim())
@@ -181,7 +183,7 @@ export class GitAdapter implements IGitAdapter {
   }
 
   async diff(from: string, to: string): Promise<string> {
-    return this.run(GitCommand.diff(from, to));
+    return this.run(GitCommand.diff(validateGitRef(from), validateGitRef(to)));
   }
 
   // Binary-safe -- see GitCommandRunner.runBinary's own doc comment for why
@@ -213,11 +215,11 @@ export class GitAdapter implements IGitAdapter {
   }
 
   async fastForward(ref: string): Promise<void> {
-    await this.run(GitCommand.fastForwardMerge(ref));
+    await this.run(GitCommand.fastForwardMerge(validateGitRef(ref)));
   }
 
   async mergeBranch(ref: string): Promise<void> {
-    await this.run(GitCommand.merge(ref));
+    await this.run(GitCommand.merge(validateGitRef(ref)));
   }
 
   async abortMerge(): Promise<void> {
@@ -337,7 +339,7 @@ export class GitAdapter implements IGitAdapter {
   }
 
   async rebase(ontoRef: string): Promise<void> {
-    await this.run(GitCommand.rebaseOnto(ontoRef));
+    await this.run(GitCommand.rebaseOnto(validateGitRef(ontoRef)));
   }
 
   async abortRebase(): Promise<void> {
@@ -365,7 +367,7 @@ export class GitAdapter implements IGitAdapter {
   }
 
   async resetHard(ref: string): Promise<void> {
-    await this.run(GitCommand.resetHard(ref));
+    await this.run(GitCommand.resetHard(validateGitRef(ref)));
   }
 
   async resetSoft(ref: string): Promise<void> {
@@ -487,7 +489,7 @@ export class GitAdapter implements IGitAdapter {
 
   private async run(args: string[]): Promise<string> {
     const repository = this.resolveRepository();
-    return this.commandRunner.run(repository.path, args);
+    return this.commandRunner.run(repository.path, args, undefined, this.signal);
   }
 
   private resolveRepository(): Repository {

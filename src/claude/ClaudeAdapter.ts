@@ -11,6 +11,9 @@ import {
 } from "./errors";
 import type { ClaudeExecuteOptions, IClaudeAdapter } from "./interfaces";
 import type { ClaudeExecutionResult } from "./types";
+import { redactSecrets } from "../security/redact";
+import { sharedProjectLock } from "../projects/ProjectLock";
+import type { ProjectLock } from "../api/contracts";
 
 // Only the fields this adapter reads from a stream-json NDJSON line; the CLI emits more.
 interface ClaudeStreamEvent {
@@ -35,6 +38,7 @@ export class ClaudeAdapter implements IClaudeAdapter {
     private readonly repositoryRegistry: IRepositoryRegistry,
     private readonly repositoryId?: string,
     private readonly processRunner: ClaudeProcessRunner = new ClaudeProcessRunner(),
+    private readonly projectLock: ProjectLock = sharedProjectLock,
   ) {}
 
   async execute(prompt: string, options?: ClaudeExecuteOptions): Promise<ClaudeExecutionResult> {
@@ -51,6 +55,21 @@ export class ClaudeAdapter implements IClaudeAdapter {
     }
 
     const repository = this.resolveRepository();
+    let release: (() => void) | undefined;
+    try {
+      release = await this.projectLock.acquire(repository.id, "write", options.signal);
+    } catch (error) {
+      if (options.signal?.aborted) throw new ClaudeExecutionCancelledError();
+      throw error;
+    }
+    try {
+      yield* this.streamLocked(prompt, options, repository);
+    } finally {
+      release();
+    }
+  }
+
+  private async *streamLocked(prompt: string, options: ClaudeExecuteOptions, repository: Repository): AsyncIterable<string> {
     const claudeConfig = this.configService.getClaudeConfig();
     const shouldContinue = options.continue ?? claudeConfig.session.resume_previous;
     const args = [
@@ -60,12 +79,18 @@ export class ClaudeAdapter implements IClaudeAdapter {
       "--verbose",
       "--include-partial-messages",
       "--permission-mode",
-      claudeConfig.execution.approval_mode,
+      "plan",
+      // B0 is fail-closed: no model tool is exposed, so the CLI cannot call
+      // shell, edit files/.git metadata, or invoke user-configured MCP tools.
+      "--tools",
+      "",
+      "--disallowedTools",
+      "Bash",
+      "--strict-mcp-config",
       ...(shouldContinue ? ["--continue"] : []),
-      prompt,
     ];
 
-    const handle = this.processRunner.spawn(claudeConfig.cli.executable, args, repository.path);
+    const handle = await this.processRunner.spawn(claudeConfig.cli.executable, args, repository.path, prompt);
     this.activeProcess = handle;
 
     const timeoutMinutes = claudeConfig.execution.max_execution_minutes;
@@ -113,7 +138,7 @@ export class ClaudeAdapter implements IClaudeAdapter {
           if (event.type === "stream_event" && event.event?.type === "content_block_delta" && event.event.delta?.type === "text_delta") {
             const text = event.event.delta.text;
             if (typeof text === "string" && text.length > 0) {
-              yield text;
+              yield redactSecrets(text);
             }
           } else if (event.type === "result") {
             resultIsError = Boolean(event.is_error);

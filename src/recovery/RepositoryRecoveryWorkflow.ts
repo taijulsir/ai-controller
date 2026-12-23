@@ -36,7 +36,8 @@ export class RepositoryRecoveryWorkflow implements IRepositoryRecoveryWorkflow {
     for (const step of plan.steps) {
       if (step.requiresApproval) {
         const approved = await this.approvalGate.requestApproval({
-          correlationId: plan.repositoryId,
+          correlationId: plan.id,
+          projectId: plan.repositoryId,
           summary: step.description,
           detail: `Recovery step for repository "${plan.repositoryId}" (detected state: ${plan.detectedState}).`,
         });

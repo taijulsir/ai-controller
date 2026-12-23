@@ -71,6 +71,8 @@ import {
   buildTelegramCorrelationId,
 } from "./telegram";
 import { createArtifactModule } from "./artifacts";
+import { Database } from "./store/Database";
+import { createLocalV2Runtime } from "./api/LocalV2Runtime";
 
 function loadEnvFile(): void {
   const envFilePath = path.resolve(__dirname, "../.env");
@@ -83,6 +85,7 @@ async function bootstrap(): Promise<void> {
   loadEnvFile();
 
   const configService = new ConfigService();
+  const database = new Database();
 
   // Stage 4 (operational hardening): a pure, advisory prerequisite check —
   // every issue it can report is a warning, never fatal, and it never
@@ -96,7 +99,7 @@ async function bootstrap(): Promise<void> {
     console.warn(`environment-validator: [${issue.check}] ${issue.message}`);
   }
 
-  const repositoryRegistry = new RepositoryRegistry(configService);
+  const repositoryRegistry = new RepositoryRegistry(configService, undefined, database);
 
   // Artifact Management: built early, unconditionally -- both TaskPlanner
   // (via TaskArtifactRecorder, below) and ApplicationService need the same
@@ -483,6 +486,7 @@ async function bootstrap(): Promise<void> {
   // safe to construct unconditionally, the same way telegramConfig itself
   // already is.
   const telegramConfig = configService.getTelegramConfig();
+  const v2Runtime = await createLocalV2Runtime(configService, repositoryRegistry, { database });
   const operatorChatId = telegramConfig.telegram.operator_chat_id;
   const operatorCorrelationId = operatorChatId !== undefined ? buildTelegramCorrelationId(operatorChatId, 0) : undefined;
   const telegramClient = new TelegramApiClient(configService);
@@ -591,14 +595,15 @@ async function bootstrap(): Promise<void> {
     attentionDispatcher,
     runtimePolicyEngine,
   );
-  const autonomousPlanRecordingWorker = new AutonomousPlanRecordingWorker(applicationService);
-  const autonomousExecutionWorker = new AutonomousExecutionWorker(
+  const autonomyEnabled = configService.getControllerConfig().autonomy?.enabled === true;
+  const autonomousPlanRecordingWorker = autonomyEnabled ? new AutonomousPlanRecordingWorker(applicationService) : undefined;
+  const autonomousExecutionWorker = autonomyEnabled ? new AutonomousExecutionWorker(
     applicationService,
     projectMemory,
     autonomousExecutionOrchestrator,
     undefined,
     operatorCorrelationId,
-  );
+  ) : undefined;
   // Stage 4 (operational hardening): a liveness heartbeat, not a business
   // capability — see HealthCheckWorker's own doc comment. Depends only on
   // configService, so it carries none of the "no dependency capable of X"
@@ -607,8 +612,8 @@ async function bootstrap(): Promise<void> {
   const healthCheckWorker = new HealthCheckWorker(configService);
   const backgroundRuntime = new BackgroundRuntime([
     monitoringWorker,
-    autonomousPlanRecordingWorker,
-    autonomousExecutionWorker,
+    ...(autonomousPlanRecordingWorker ? [autonomousPlanRecordingWorker] : []),
+    ...(autonomousExecutionWorker ? [autonomousExecutionWorker] : []),
     healthCheckWorker,
   ]);
   backgroundRuntime.start();
@@ -698,6 +703,8 @@ async function bootstrap(): Promise<void> {
     console.log(`${signal} received — shutting down (up to ${GRACEFUL_SHUTDOWN_TIMEOUT_MS}ms grace period)...`);
     poller?.stop();
     backgroundRuntime.stop();
+    repositoryRegistry.close();
+    void v2Runtime.close().catch((error) => console.error(`B6-A shutdown failed: ${String(error)}`));
     const forceExitTimer = setTimeout(() => {
       console.error(
         `Graceful shutdown did not complete within ${GRACEFUL_SHUTDOWN_TIMEOUT_MS}ms (a pending Telegram approval or an in-flight Claude call is the likely cause) — forcing exit.`,
@@ -729,7 +736,12 @@ async function bootstrap(): Promise<void> {
   // isn't Telegram-shaped (the case whenever operator_chat_id isn't
   // configured, exactly as AutonomousExecutionWorker's own doc comment
   // describes), or after its own timeout otherwise.
-  const telegramApprovalProvider = new TelegramApprovalProvider(telegramClient, telegramSecurity);
+  const telegramApprovalProvider = new TelegramApprovalProvider(
+    telegramClient,
+    telegramSecurity,
+    v2Runtime.approvals,
+    configService.getTelegramConfig().telegram.operator_chat_id,
+  );
   // Phase A: telegramApprovalProvider also implements IApprovalPendingReader
   // (isPending(), reading the same `pending` map it already owns for its own
   // approve/reject/timeout bookkeeping) — bound now that the real instance
@@ -769,6 +781,9 @@ async function bootstrap(): Promise<void> {
   const executionStateTracker = new ExecutionStateTracker(controllerCore);
   deferredExecutionStateReader.bind(executionStateTracker);
   controllerEntryPoint.bind(executionStateTracker);
+
+  const apiAddress = await v2Runtime.start();
+  console.log(`AI Controller V2 API listening at ${apiAddress}`);
 
   // telegramConfig was already fetched above (Phase 14), before the
   // Background Runtime cluster -- reused here rather than fetched a second

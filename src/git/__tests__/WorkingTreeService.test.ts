@@ -72,6 +72,7 @@ describe("WorkingTreeService (real repo)", () => {
     journalDir = await mkdtemp(path.join(tmpdir(), "wts-journal-"));
 
     await git(repoDir, ["init", "-b", "main"]);
+    await git(repoDir, ["config", "core.autocrlf", "false"]);
     await git(repoDir, ["config", "user.email", "test@example.com"]);
     await git(repoDir, ["config", "user.name", "Test"]);
     await writeFile(path.join(repoDir, "tracked.txt"), "original content\n");

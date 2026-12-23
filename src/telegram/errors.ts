@@ -7,7 +7,7 @@ export class CommandParseError extends Error {
 
 export class TelegramApiError extends Error {
   constructor(status: number, body: string) {
-    super(`Telegram API request failed (status ${status}): ${body}`);
+    super(redactSecrets(`Telegram API request failed (status ${status}): ${body}`));
     this.name = "TelegramApiError";
   }
 }
@@ -20,3 +20,4 @@ export class NoNotificationRecipientConfiguredError extends Error {
     this.name = "NoNotificationRecipientConfiguredError";
   }
 }
+import { redactSecrets } from "../security/redact";

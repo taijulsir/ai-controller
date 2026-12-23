@@ -1,9 +1,13 @@
 import type { ControllerConfig } from "../config/types";
 import type { Task } from "../planner/types";
-import type { ApprovalDecision, ApprovalRequest } from "./types";
+import type { ApprovalDecision, ApprovalGateRequest, ApprovalRequest } from "./types";
 
 export interface IApprovalProvider {
   requestApproval(request: ApprovalRequest): Promise<ApprovalDecision>;
+}
+
+export interface IApprovalGateDelivery {
+  requestGateApproval(request: ApprovalGateRequest): Promise<boolean>;
 }
 
 export interface IApprovalPolicy {

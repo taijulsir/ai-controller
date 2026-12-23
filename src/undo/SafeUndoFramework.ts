@@ -61,7 +61,8 @@ export class SafeUndoFramework implements ISafeUndoFramework {
 
     if (plan.requiresApproval) {
       const approved = await this.approvalGate.requestApproval({
-        correlationId: entry.repositoryId,
+        correlationId: entry.id,
+        projectId: entry.repositoryId,
         summary: `Undo a pushed ${entry.operation}`,
         detail: "This will create a revert commit and force-push-with-lease, since the original change already reached the shared remote.",
       });

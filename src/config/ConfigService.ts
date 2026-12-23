@@ -30,7 +30,7 @@ export class ConfigService implements IConfigService {
   private cache: ConfigCache = {};
 
   constructor(
-    private readonly configDirectory: string = CONFIG_DIRECTORY,
+    private readonly configDirectory: string = process.env.AIC_CONFIG_DIR ? path.resolve(process.env.AIC_CONFIG_DIR) : CONFIG_DIRECTORY,
     private readonly loader: YamlConfigLoader = new YamlConfigLoader(),
     private readonly repositoryMapper: RepositoryMapper = new RepositoryMapper(),
   ) {}
@@ -82,7 +82,14 @@ export class ConfigService implements IConfigService {
 
   private loadControllerConfig(): ControllerConfig {
     const filePath = this.resolvePath(ConfigFileName.Controller);
-    return validateControllerConfig(this.loader.load(filePath), filePath);
+    const config = validateControllerConfig(this.loader.load(filePath), filePath);
+    const absolute = (value: string): string => path.isAbsolute(value) ? value : path.resolve(this.configDirectory, value);
+    config.workspace.root = absolute(config.workspace.root);
+    config.logging.directory = absolute(config.logging.directory);
+    config.memory.directory = absolute(config.memory.directory);
+    if (config.artifacts) config.artifacts.directory = absolute(config.artifacts.directory);
+    if (config.git_orchestration?.journal?.directory) config.git_orchestration.journal.directory = absolute(config.git_orchestration.journal.directory);
+    return config;
   }
 
   private loadClaudeConfig(): ClaudeConfig {
@@ -97,13 +104,19 @@ export class ConfigService implements IConfigService {
 
   private loadTelegramConfig(): TelegramConfig {
     const filePath = this.resolvePath(ConfigFileName.Telegram);
-    return validateTelegramConfig(this.loader.load(filePath), filePath);
+    const disabledByEnvironment = process.env.AIC_TELEGRAM_ENABLED?.toLowerCase() === "false";
+    const loaded = this.loader.load(filePath, disabledByEnvironment ? { TELEGRAM_BOT_TOKEN: "" } : {});
+    if (disabledByEnvironment && loaded && typeof loaded === "object") {
+      const data = loaded as { telegram?: Record<string, unknown> };
+      if (data.telegram) data.telegram.enabled = false;
+    }
+    return validateTelegramConfig(loaded, filePath);
   }
 
   private loadRepositories(): Repository[] {
     const filePath = this.resolvePath(ConfigFileName.Repositories);
     const raw = validateRepositoriesConfig(this.loader.load(filePath), filePath);
-    return this.repositoryMapper.toDomain(raw);
+    return this.repositoryMapper.toDomain(raw, this.configDirectory);
   }
 
   private resolvePath(fileName: string): string {

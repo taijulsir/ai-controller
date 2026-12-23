@@ -22,7 +22,7 @@ interface RawTelegramUpdate {
     id: string;
     data?: string;
     from?: { id: number };
-    message?: { chat: { id: number } };
+    message?: { chat: { id: number }; message_id?: number };
   };
 }
 
@@ -57,6 +57,23 @@ export class TelegramApiClient implements ITelegramClient {
         inlineKeyboard: isLastChunk ? message.inlineKeyboard : undefined,
       });
     }
+  }
+
+  async sendApprovalMessage(message: OutgoingMessage): Promise<number | undefined> {
+    const { bot } = this.configService.getTelegramConfig();
+    const response = await this.postMessage(buildTelegramApiUrl(bot.token, "sendMessage"), message, "HTML");
+    if (!response.ok) throw new TelegramApiError(response.status, await response.text());
+    const payload = await response.json() as { result?: { message_id?: number } };
+    return payload.result?.message_id;
+  }
+
+  async clearInlineKeyboard(chatId: number, messageId: number): Promise<void> {
+    const { bot } = this.configService.getTelegramConfig();
+    const response = await fetch(buildTelegramApiUrl(bot.token, "editMessageReplyMarkup"), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } }),
+    });
+    if (!response.ok) throw new TelegramApiError(response.status, await response.text());
   }
 
   private async sendSingleMessage(message: OutgoingMessage): Promise<void> {
@@ -99,7 +116,7 @@ export class TelegramApiClient implements ITelegramClient {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         chat_id: message.chatId,
-        text: message.text,
+        text: redactSecrets(message.text),
         ...(parseMode ? { parse_mode: parseMode } : {}),
         ...(message.inlineKeyboard ? { reply_markup: this.toReplyMarkup(message.inlineKeyboard) } : {}),
       }),
@@ -210,6 +227,7 @@ export class TelegramApiClient implements ITelegramClient {
           data: callbackQuery.data,
           chatId: callbackQuery.message.chat.id,
           userId: callbackQuery.from.id,
+          messageId: callbackQuery.message.message_id,
         },
       };
     }
@@ -224,3 +242,4 @@ export class TelegramApiClient implements ITelegramClient {
     };
   }
 }
+import { redactSecrets } from "../security/redact";

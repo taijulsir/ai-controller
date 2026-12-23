@@ -64,8 +64,4 @@ export type OrchestratedOperationResult<T> =
   // error propagates here.
   | { kind: "failed"; error: string };
 
-export interface ApprovalGateRequest {
-  correlationId: string;
-  summary: string;
-  detail: string;
-}
+export type { ApprovalGateRequest } from "../approval/types";

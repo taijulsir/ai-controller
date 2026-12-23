@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "AI Controller",
+    "slug": "ai-controller-mobile",
+    "scheme": "aicontrol",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "plugins": ["expo-router", "expo-secure-store"],
+    "experiments": { "typedRoutes": true },
+    "android": { "adaptiveIcon": { "backgroundColor": "#111318" } },
+    "ios": { "supportsTablet": true }
+  }
+}

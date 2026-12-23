@@ -6,6 +6,13 @@ export interface ApprovalRequest {
   correlationId: string;
 }
 
+export interface ApprovalGateRequest {
+  correlationId: string;
+  summary: string;
+  detail: string;
+  projectId?: string;
+}
+
 export type ApprovalDecision =
   | { approved: true; approvedBy?: string }
   | { approved: false; reason?: string };

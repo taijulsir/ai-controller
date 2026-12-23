@@ -14,6 +14,7 @@ import type {
 } from "../git/types";
 import type { ConflictResolutionOutcome } from "../gitengines/types";
 import type { ApprovalGateRequest } from "../gitorchestration/types";
+export type { IApprovalGateDelivery } from "../approval/interfaces";
 import type { RepositorySnapshot } from "../intelligence/types";
 import type { FailureClearResult, ProjectMemoryEvent, TaskFailureStatus } from "../memory/types";
 import type { PipelineResult } from "../pipeline/types";
@@ -40,6 +41,8 @@ export interface ITelegramClient {
   // Telegram shows suggestions when the user types "/" -- see
   // TelegramCommands.ts for the actual list.
   setMyCommands(commands: readonly BotCommand[]): Promise<void>;
+  sendApprovalMessage?(message: OutgoingMessage): Promise<number | undefined>;
+  clearInlineKeyboard?(chatId: number, messageId: number): Promise<void>;
 }
 
 export interface ITelegramTransport {
@@ -58,10 +61,6 @@ export interface ITelegramCallbackHandler {
 // Backed by the exact same pending-map/settle()/timeout machinery
 // TelegramApprovalProvider already uses for IApprovalProvider -- a second
 // entry point into that one mechanism, not a second mechanism.
-export interface IApprovalGateDelivery {
-  requestGateApproval(request: ApprovalGateRequest): Promise<boolean>;
-}
-
 export interface ICommandParser {
   parse(text: string): ParsedCommand;
 }

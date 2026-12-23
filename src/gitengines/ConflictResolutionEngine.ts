@@ -1,4 +1,5 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { GitAdapter } from "../git/GitAdapter";
 import type { IApprovalGate } from "../gitorchestration/interfaces";
@@ -109,7 +110,8 @@ export class ConflictResolutionEngine implements IConflictResolutionEngine {
     // an unsupervised per-file choice. Rejecting leaves the conflict open
     // for the operator to resolve manually and re-run /resume.
     const approvedAbort = await this.approvalGate.requestApproval({
-      correlationId: repositoryId,
+      correlationId: randomUUID(),
+      projectId: repositoryId,
       summary: `${remaining.length} file(s) still conflicted after auto-resolution`,
       detail: `Unresolved: ${remaining.map((file) => file.path).join(", ")}. Approve to abort the ${report.operation}, or reject to resolve manually and run /resume.`,
     });

@@ -6,6 +6,8 @@ import { GIT_BINARY } from "../git";
 import type { IConfigService } from "../config/interfaces";
 import type { IEnvironmentValidator } from "./interfaces";
 import type { EnvironmentValidationIssue, EnvironmentValidationReport } from "./types";
+import { resolveCli } from "../process/resolveCli";
+import { buildChildEnvironment } from "../process/childEnv";
 
 const execFileAsync = promisify(execFile);
 
@@ -35,7 +37,11 @@ export class EnvironmentValidator implements IEnvironmentValidator {
 
     this.checkNodeVersion(issues);
     await this.checkCliAvailable(GIT_BINARY, "git", issues);
-    await this.checkCliAvailable(this.configService.getClaudeConfig().cli.executable, "claude", issues);
+    try {
+      await resolveCli("claude", this.configService.getClaudeConfig().cli.executable);
+    } catch (error) {
+      issues.push({ check: "claude", severity: "warning", message: error instanceof Error ? error.message : "Claude CLI is unavailable." });
+    }
     await this.checkCliAvailable(this.configService.getGithubConfig().github.cli, "gh", issues);
     await this.checkMemoryDirectoryWritable(issues);
 
@@ -58,7 +64,7 @@ export class EnvironmentValidator implements IEnvironmentValidator {
 
   private async checkCliAvailable(executable: string, label: string, issues: EnvironmentValidationIssue[]): Promise<void> {
     try {
-      await execFileAsync(executable, ["--version"]);
+      await execFileAsync(executable, ["--version"], { env: buildChildEnvironment(), timeout: 10_000, windowsHide: true });
     } catch (error) {
       issues.push({
         check: `cli:${label}`,

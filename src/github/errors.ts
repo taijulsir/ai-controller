@@ -9,7 +9,7 @@ export class GithubCommandError extends Error {
     const exitCodeSuffix = details?.code !== undefined ? ` (exit code ${details.code})` : "";
     const reason = stderr || (cause instanceof Error ? cause.message : String(cause));
 
-    super(`${executable} ${args.join(" ")} failed${exitCodeSuffix}: ${reason}`);
+    super(redactSecrets(`${executable} ${args.join(" ")} failed${exitCodeSuffix}: ${reason}`));
     this.name = "GithubCommandError";
   }
 }
@@ -22,3 +22,4 @@ export class NoActiveRepositoryError extends Error {
     this.name = "NoActiveRepositoryError";
   }
 }
+import { redactSecrets } from "../security/redact";

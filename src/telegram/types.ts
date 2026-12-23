@@ -5,6 +5,7 @@ export interface TelegramCallbackQuery {
   data: string;
   chatId: number;
   userId: number;
+  messageId?: number;
 }
 
 export interface TelegramUpdate {

@@ -4,6 +4,9 @@ import type { IApprovalPolicy } from "./interfaces";
 
 export class ApprovalPolicy implements IApprovalPolicy {
   requiresApproval(task: Task, controllerConfig: ControllerConfig): boolean {
+    // Sensitive repository mutations always require a human decision. This
+    // floor cannot be disabled by a permissive YAML mode or list.
+    if (["create-commit", "discard", "rebase", "merge", "push-changes", "create-pull-request"].includes(task.type)) return true;
     const { approval } = controllerConfig;
     if (approval.mode !== "manual") {
       return false;

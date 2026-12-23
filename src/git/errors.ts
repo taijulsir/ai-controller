@@ -1,4 +1,4 @@
-function isExecFileError(value: unknown): value is { code?: number; stderr?: string; stdout?: string } {
+function isExecFileError(value: unknown): value is { code?: number; stderr?: string; stdout?: string | Buffer } {
   return typeof value === "object" && value !== null && "stderr" in value;
 }
 
@@ -29,10 +29,11 @@ export class GitCommandError extends Error {
     const exitCodeSuffix = details?.code !== undefined ? ` (exit code ${details.code})` : "";
     const reason = stderr || (cause instanceof Error ? cause.message : String(cause));
 
-    super(`git ${args.join(" ")} failed${exitCodeSuffix}: ${reason}`);
+    super(redactSecrets(`git ${args.join(" ")} failed${exitCodeSuffix}: ${reason}`));
     this.name = "GitCommandError";
     this.exitCode = details?.code;
-    this.stdout = details?.stdout?.trim() ?? "";
+    const stdout = details?.stdout;
+    this.stdout = Buffer.isBuffer(stdout) ? stdout.toString("utf8").trim() : typeof stdout === "string" ? stdout.trim() : "";
   }
 }
 
@@ -92,3 +93,4 @@ export class CannotExecuteDiscardPlanError extends Error {
     this.name = "CannotExecuteDiscardPlanError";
   }
 }
+import { redactSecrets } from "../security/redact";

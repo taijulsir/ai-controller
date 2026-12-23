@@ -66,6 +66,7 @@ export class IntelligentSyncEngine implements IIntelligentSyncEngine {
     if (strategy === DivergenceStrategy.Ask) {
       const proceed = await this.approvalGate.requestApproval({
         correlationId,
+        projectId: repositoryId,
         summary: "Branch has diverged from its upstream",
         detail: `Local and "${upstreamRef}" have both moved. Approve to reconcile via rebase, or reject to leave the branch as-is.`,
       });
@@ -79,6 +80,7 @@ export class IntelligentSyncEngine implements IIntelligentSyncEngine {
     if (strategy === DivergenceStrategy.Merge) {
       const proceed = await this.approvalGate.requestApproval({
         correlationId,
+        projectId: repositoryId,
         summary: "Branch has diverged from its upstream",
         detail: `Local and "${upstreamRef}" have both moved. This will merge "${upstreamRef}" to reconcile.`,
       });
@@ -91,6 +93,7 @@ export class IntelligentSyncEngine implements IIntelligentSyncEngine {
 
     const proceed = await this.approvalGate.requestApproval({
       correlationId,
+      projectId: repositoryId,
       summary: "Branch has diverged from its upstream",
       detail: `Local and "${upstreamRef}" have both moved. This will rebase onto "${upstreamRef}" to reconcile.`,
     });

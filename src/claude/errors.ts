@@ -19,7 +19,7 @@ export class ClaudeAlreadyRunningError extends Error {
 export class ClaudeCommandError extends Error {
   constructor(args: string[], exitCode: number | null, stderr: string) {
     const exitCodeSuffix = exitCode !== null ? ` (exit code ${exitCode})` : "";
-    super(`claude ${args.join(" ")} failed${exitCodeSuffix}: ${stderr.trim() || "no error output"}`);
+    super(redactSecrets(`claude ${args.join(" ")} failed${exitCodeSuffix}: ${stderr.trim() || "no error output"}`));
     this.name = "ClaudeCommandError";
   }
 }
@@ -42,3 +42,4 @@ export class ClaudeExecutionCancelledError extends Error {
     this.name = "ClaudeExecutionCancelledError";
   }
 }
+import { redactSecrets } from "../security/redact";

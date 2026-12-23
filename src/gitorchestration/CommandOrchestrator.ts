@@ -57,6 +57,7 @@ export class CommandOrchestrator implements ICommandOrchestrator {
     if (classification === OperationClassification.RequestApproval) {
       const approved = await this.approvalGate.requestApproval({
         correlationId: request.correlationId,
+        projectId: request.repositoryId,
         summary: `${request.operation} on "${report.repositoryId}"`,
         detail: `Branch "${report.branch}". This operation is configured to require approval before it runs.`,
       });

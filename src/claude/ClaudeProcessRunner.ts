@@ -1,4 +1,8 @@
 import { spawn } from "node:child_process";
+import { buildChildEnvironment } from "../process/childEnv";
+import { killProcessTree } from "../process/killTree";
+import { resolveCli } from "../process/resolveCli";
+import { redactSecrets } from "../security/redact";
 
 export interface ClaudeProcessHandle {
   readonly stdout: AsyncIterable<string>;
@@ -8,12 +12,17 @@ export interface ClaudeProcessHandle {
 }
 
 export class ClaudeProcessRunner {
-  spawn(executable: string, args: string[], cwd: string): ClaudeProcessHandle {
-    const child = spawn(executable, args, { cwd });
+  async spawn(executable: string, args: string[], cwd: string, prompt: string): Promise<ClaudeProcessHandle> {
+    const cli = await resolveCli("claude", executable);
+    const child = spawn(cli.command, [...cli.prefixArgs, ...args], {
+      cwd, env: buildChildEnvironment(), stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true, detached: process.platform !== "win32",
+    });
+    child.stdin?.end(prompt);
 
     let stderrOutput = "";
     child.stderr?.on("data", (chunk: Buffer) => {
-      stderrOutput += chunk.toString();
+      stderrOutput = redactSecrets(stderrOutput + chunk.toString()).slice(-64 * 1024);
     });
 
     // Without a listener, Node treats an unhandled "error" event (e.g. the
@@ -52,7 +61,7 @@ export class ClaudeProcessRunner {
       stdout: stdoutChunks(),
       exitCode,
       getStderr: () => stderrOutput,
-      kill: () => child.kill(),
+      kill: () => killProcessTree(child),
     };
   }
 }

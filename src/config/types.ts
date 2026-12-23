@@ -1,4 +1,5 @@
 export interface ControllerConfig {
+  autonomy?: { enabled: boolean };
   controller: {
     name: string;
     version: string;

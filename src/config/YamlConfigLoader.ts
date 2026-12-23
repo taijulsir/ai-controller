@@ -4,7 +4,7 @@ import { ConfigFileNotFoundError, ConfigParseError } from "./errors";
 import { resolveEnvPlaceholders } from "./EnvPlaceholderResolver";
 
 export class YamlConfigLoader {
-  load(filePath: string): unknown {
+  load(filePath: string, fallbackEnvironment: Readonly<Record<string, string>> = {}): unknown {
     if (!existsSync(filePath)) {
       throw new ConfigFileNotFoundError(filePath);
     }
@@ -18,6 +18,6 @@ export class YamlConfigLoader {
       throw new ConfigParseError(filePath, cause);
     }
 
-    return resolveEnvPlaceholders(parsed, filePath);
+    return resolveEnvPlaceholders(parsed, filePath, fallbackEnvironment);
   }
 }

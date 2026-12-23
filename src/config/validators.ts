@@ -39,6 +39,10 @@ export function validateControllerConfig(
 
   const issues: string[] = [];
 
+  if (data.autonomy !== undefined && (!isObject(data.autonomy) || (data.autonomy.enabled !== undefined && !isBoolean(data.autonomy.enabled)))) {
+    issues.push('"autonomy.enabled" must be a boolean when provided');
+  }
+
   const controller = data.controller;
   if (!isObject(controller)) {
     issues.push('"controller" section is missing or invalid');
@@ -283,19 +287,16 @@ export function validateRepositoriesConfig(
   const issues: string[] = [];
 
   const repositories = data.repositories;
+  const validRepositories: Record<string, { name: string; path: string; default_branch?: string }> = {};
   if (!isObject(repositories)) {
     issues.push('"repositories" section is missing or invalid');
   } else {
     for (const [id, entry] of Object.entries(repositories)) {
-      if (!isObject(entry)) {
-        issues.push(`repository "${id}" must be an object`);
+      if (!isObject(entry) || !isString(entry.name) || !isString(entry.path) || (entry.default_branch !== undefined && !isString(entry.default_branch))) {
+        console.warn(`repository-config: skipped invalid repository entry "${id}" in ${filePath}`);
         continue;
       }
-      if (!isString(entry.name)) issues.push(`repository "${id}.name" must be a string`);
-      if (!isString(entry.path)) issues.push(`repository "${id}.path" must be a string`);
-      if (entry.default_branch !== undefined && !isString(entry.default_branch)) {
-        issues.push(`repository "${id}.default_branch" must be a string when provided`);
-      }
+      validRepositories[id] = { name: entry.name, path: entry.path, ...(isString(entry.default_branch) ? { default_branch: entry.default_branch } : {}) };
     }
   }
 
@@ -306,5 +307,5 @@ export function validateRepositoriesConfig(
 
   if (issues.length > 0) fail(filePath, issues);
 
-  return data as unknown as RepositoriesFileConfig;
+  return { repositories: validRepositories, active_repository: isString(activeRepository) ? activeRepository : null };
 }

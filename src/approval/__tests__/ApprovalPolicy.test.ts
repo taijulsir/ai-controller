@@ -29,10 +29,10 @@ describe("ApprovalPolicy", () => {
     expect(policy.requiresApproval(task, config({ require_before: ["discard"] }))).toBe(true);
   });
 
-  it("does not gate discard when require_before omits it", () => {
+  it("always gates discard even when require_before omits it", () => {
     const policy = new ApprovalPolicy();
     const task: Task = { type: "discard" };
-    expect(policy.requiresApproval(task, config({ require_before: ["merge"] }))).toBe(false);
+    expect(policy.requiresApproval(task, config({ require_before: ["merge"] }))).toBe(true);
   });
 
   it("still gates merge and push-changes via require_before", () => {
@@ -41,9 +41,9 @@ describe("ApprovalPolicy", () => {
     expect(policy.requiresApproval({ type: "push-changes" }, config({ require_before: ["push-changes"] }))).toBe(true);
   });
 
-  it("never requires approval outside manual mode", () => {
+  it("always gates sensitive operations outside manual mode", () => {
     const policy = new ApprovalPolicy();
     const task: Task = { type: "discard" };
-    expect(policy.requiresApproval(task, config({ mode: "auto", require_before: ["discard"] }))).toBe(false);
+    expect(policy.requiresApproval(task, config({ mode: "auto", require_before: [] }))).toBe(true);
   });
 });
